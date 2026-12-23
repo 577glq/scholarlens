@@ -469,7 +469,8 @@ button {
 
 .sl-result {
   color: var(--sl-ink);
-  font-family: Georgia, "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-family: "Times New Roman", "Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", serif;
   line-height: 1.78;
   overflow-wrap: anywhere;
 }
@@ -592,7 +593,12 @@ button {
 }
 
 .sl-formula {
-  display: inline;
+  display: inline-block;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  vertical-align: middle;
+  overflow-x: auto;
+  scrollbar-width: thin;
   max-width: 100%;
 }
 

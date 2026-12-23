@@ -1,3 +1,4 @@
+import { extractPdfText } from './lib/pdf-inline.js';
 import {
   extractFromPlainText,
   extractFromRange,
@@ -503,6 +504,10 @@ class ScholarLensApp {
 
   extractContext(context) {
     if (context.kind === 'input') return extractFromPlainText(context.value);
+    if (location.protocol === 'chrome-extension:' && location.pathname === '/pdfviewer.html') {
+      const text = extractPdfText(context.range);
+      if (text) return extractFromPlainText(text);
+    }
     return extractFromRange(context.range);
   }
 

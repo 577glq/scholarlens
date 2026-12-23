@@ -94,24 +94,51 @@
     }
   }
 
+  let pendingSteps = 0,
+    wheelFrame = 0,
+    anchor;
+  function scheduleZoom(steps, event) {
+    if (steps * pendingSteps < 0) pendingSteps = 0;
+    pendingSteps += steps;
+    anchor = event;
+    if (wheelFrame) return;
+    wheelFrame = requestAnimationFrame(() => {
+      const delta = pendingSteps;
+      pendingSteps = wheelFrame = 0;
+      if (delta) zoomBy(1.15 ** delta, anchor);
+      anchor = null;
+    });
+  }
+
   function zoomBy(factor, pointer) {
     if (!pdfViewer?.pagesCount || !loadingOverlay.hidden || !errorOverlay.hidden) return;
-    const oldScale = pdfViewer.currentScale;
-    const scale = Math.max(0.25, Math.min(4, oldScale * factor));
-    if (scale === oldScale) return;
-
-    // Anchor to a page, since centering and the gaps between pages don't scale.
-    const page = pointer?.target.closest('.page');
+    const c = pdfViewer.container,
+      r = c.getBoundingClientRect();
+    const x = pointer?.clientX ?? r.left + c.clientWidth / 2;
+    const y = Math.min(r.bottom - 1, Math.max(r.top + 1, pointer?.clientY ?? r.top + c.clientHeight / 2));
+    const old = pdfViewer.currentScale;
+    const page =
+      pointer?.target?.closest?.('.page') ||
+      document.elementFromPoint(r.left + c.clientWidth / 2, y)?.closest('.page') ||
+      pdfViewer.getPageView(pdfViewer.currentPageNumber - 1)?.div;
     const before = page?.getBoundingClientRect();
+    // A zoomed-out browser can require more than 400% just to fit the page.
+    const fit = before?.width ? (old * c.clientWidth) / before.width : old;
+    const maxScale = Math.max(10, fit * 2);
+    const scale =
+      factor > 1
+        ? Math.max(old, Math.min(maxScale, old * factor))
+        : Math.min(old, Math.max(0.25, old * factor));
+    if (Math.abs(scale - old) < 0.00001) return;
     pdfViewer.currentScale = scale;
-    if (before) {
-      const after = page.getBoundingClientRect();
-      const ratio = scale / oldScale;
-      pdfViewer.container.scrollBy(
-        after.left + (pointer.clientX - before.left) * ratio - pointer.clientX,
-        after.top + (pointer.clientY - before.top) * ratio - pointer.clientY,
-      );
-    }
+    if (!before?.width || !before.height) return;
+    const after = page.getBoundingClientRect();
+    const ax = Math.min(before.right, Math.max(before.left, x));
+    c.scrollBy({
+      left: after.left + ((ax - before.left) * after.width) / before.width - ax,
+      top: after.top + ((y - before.top) * after.height) / before.height - y,
+      behavior: 'instant',
+    });
   }
 
   function setupViewer() {
@@ -128,14 +155,14 @@
       textLayerMode: 1,
     });
     linkService.setViewer(pdfViewer);
-    container.addEventListener('wheel', (event) => {
+    window.addEventListener('wheel', (event) => {
       if (!(event.ctrlKey || event.metaKey) || !event.deltaY || !pdfViewer.pagesCount) return;
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 100
         : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 1;
       const steps = Math.max(-1, Math.min(1, -event.deltaY / unit));
-      zoomBy(1.15 ** steps, event);
-    }, { passive: false });
+      scheduleZoom(steps, event);
+    }, { capture: true, passive: false });
 
     eventBus.on('pagesinit', () => {
       pdfViewer.currentScaleValue = 'page-width';
@@ -225,6 +252,44 @@
           { chooseFile: true },
         );
       }
+    }
+  }
+
+  async function openFileUrl(url) {
+    const name = displayNameFromUrl(url.href);
+    if (
+      url.hostname ||
+      !/\.pdf$/i.test(url.pathname) ||
+      !(await chrome.extension.isAllowedFileSchemeAccess())
+    ) {
+      showStart(
+        t(
+          '请在扩展详情开启「允许访问文件网址」，或手动选择本地 PDF。',
+          'Enable file URL access in extension details or select a local PDF.',
+        ),
+      );
+      return;
+    }
+    url.hash = '';
+    showLoading(name);
+    try {
+      const bytes = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('GET', url.href);
+        xhr.responseType = 'arraybuffer';
+        xhr.onload = () => (xhr.response?.byteLength ? resolve(new Uint8Array(xhr.response)) : reject());
+        xhr.onerror = xhr.onabort = reject;
+        xhr.send();
+      });
+      if (!new TextDecoder().decode(bytes.subarray(0, 1024)).includes('%PDF-')) throw Error();
+      await loadDocument({ data: bytes, name });
+    } catch {
+      showStart(
+        t(
+          '无法读取此 PDF，请检查文件网址访问权限或直接选择文件。',
+          'Cannot read PDF. Check file access or select it manually.',
+        ),
+      );
     }
   }
 
@@ -384,7 +449,15 @@
 
   if (initialFile) {
     currentUrl = initialFile;
-    openOnlinePdf(initialFile);
+    if (/^file:/i.test(initialFile)) {
+      try {
+        openFileUrl(new URL(initialFile)).catch(() => showStart());
+      } catch {
+        showStart();
+      }
+    } else {
+      openOnlinePdf(initialFile);
+    }
   } else {
     showStart();
   }

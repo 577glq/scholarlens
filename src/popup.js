@@ -586,15 +586,45 @@ function bindEvents() {
 async function detectActivePdf() {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab?.url) return;
-    const url = new URL(tab.url);
-    if (!/^https?:$/.test(url.protocol)) return;
-    if (!/\.pdf$/i.test(url.pathname)) return;
-    pdfUrl = tab.url;
+    if (!tab?.url) {
+      if (!(await chrome.extension.isAllowedFileSchemeAccess())) {
+        pdfBanner.hidden = false;
+        pdfBanner.querySelector('strong').textContent = t('无法读取当前地址', 'Current URL unavailable');
+        pdfBanner.querySelector('span').textContent = t(
+          '本地 PDF 需在扩展详情中开启「允许访问文件网址」。也可手动选择文件。',
+          'For local PDFs enable file URL access or select a file manually.',
+        );
+        openPdfButton.addEventListener('click', openPdfHome, { once: true });
+      }
+      return;
+    }
+    let url = new URL(tab.url);
+    if (
+      ['chrome-extension:', 'extension:'].includes(url.protocol) &&
+      ['mhjfbmdgcfjbbpaeojofohoefgiehjai', 'egnpehfdbeoniamspdennnibeinngbkd'].includes(url.hostname)
+    ) {
+      url = new URL(url.searchParams.get('file') || url.searchParams.get('src'));
+    }
+    const local = url.protocol === 'file:';
+    if (!local && !/^https?:$/.test(url.protocol)) return;
+    const pdf = /\.pdf$/i.test(url.pathname);
+    if (!pdf && (local || !(/\.pdf$/i.test(tab.title || '') || /\/pdf\/[^/]+$/i.test(url.pathname))))
+      return;
+    pdfUrl = url.href;
     pdfBanner.hidden = false;
-  } catch {
-    // activeTab may be unavailable if the popup was opened outside the toolbar.
-  }
+    pdfBanner.querySelector('strong').textContent =
+      decodeURIComponent(url.pathname.split('/').pop()) || 'PDF';
+    if (local && !(await chrome.extension.isAllowedFileSchemeAccess())) {
+      pdfBanner.querySelector('span').textContent = t(
+        '请在扩展详情中开启「允许访问文件网址」，或手动选择本地 PDF。',
+        'Allow access to file URLs in extension details, or choose the PDF manually.',
+      );
+      pdfUrl = '';
+      openPdfButton.addEventListener('click', openPdfHome, { once: true });
+      return;
+    }
+    if (pdf || /(^|\.)arxiv\.org$/i.test(url.hostname)) await openPdfReader();
+  } catch {}
 }
 
 function openPdfHome() {
@@ -615,7 +645,7 @@ async function openPdfReader() {
     setInputStatus(t('无法识别当前 PDF 地址。', 'Could not recognize the current PDF URL.'), true);
     return;
   }
-  if (!/^https?:$/.test(url.protocol)) {
+  if (!/^(https?|file):$/.test(url.protocol)) {
     setInputStatus(
       t(
         '本地 PDF 请先允许扩展访问文件 URL，或使用粘贴模式。',
