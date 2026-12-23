@@ -22,6 +22,7 @@
       </div>
 
       <div class="viewer-controls">
+        <button class="viewer-control" id="pdfMarks" type="button" hidden>批注</button>
         <button class="viewer-control" id="prevPage" type="button" title="上一页" aria-label="上一页">‹</button>
         <span class="page-indicator"><span id="pageNumber">–</span> / <span id="pageCount">–</span></span>
         <button class="viewer-control" id="nextPage" type="button" title="下一页" aria-label="下一页">›</button>
@@ -94,6 +95,21 @@
       </div>
     </main>
 
+    <dialog id="markDialog" aria-labelledby="markHeading">
+      <header><h2 id="markHeading"></h2><button type="button" data-close aria-label="关闭">×</button></header>
+      <section></section>
+      <form hidden>
+        <blockquote></blockquote>
+        <div class="mark-styles">
+          <label><input type="radio" name="style" value="highlight" /> 高亮</label>
+          <label><input type="radio" name="style" value="underline" /> 下划线</label>
+          <label><input type="radio" name="style" value="both" /> 两者</label>
+        </div>
+        <textarea name="note" rows="4" maxlength="8000" placeholder="写下批注（可选）" aria-label="批注"></textarea>
+        <output role="status"></output>
+        <footer><button type="button" data-delete>删除标记</button><button type="submit">保存</button></footer>
+      </form>
+    </dialog>
     <script src="vendor/pdfjs/pdf.min.js"></script>
     <script src="vendor/pdfjs/pdf_viewer.js"></script>
     <script src="content.js"></script>

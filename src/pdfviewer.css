@@ -600,3 +600,64 @@ button {
     display: none;
   }
 }
+
+.sl-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+.sl-marks i { position: absolute; border-radius: 1px; }
+.sl-marks .highlight, .sl-marks .both { background: #ffdc4280; }
+.sl-marks .underline, .sl-marks .both { box-shadow: inset 0 -0.09em #00857f; }
+.sl-marks i { font-size: calc(11px * var(--scale-factor)); }
+#pdfMarks { color: #14584f; background: #e2ebe3; padding: 0 10px; }
+#markDialog {
+  zoom: var(--sl-viewer-ui-scale, 1);
+  background: #fffdf6;
+  color: #173a34;
+  border: 1px solid #d7d9cd;
+  border-radius: 16px;
+  width: min(410px, 90vw);
+  max-height: 80vh;
+  padding: 18px 20px;
+  box-shadow: 0 12px 50px #172c2840;
+  font: 14px/1.55 "Segoe UI", "Microsoft YaHei", sans-serif;
+}
+#markDialog::backdrop { background: #12282533; }
+#markDialog header, #markDialog footer, .mark-styles { display:flex; align-items:center; gap:14px; }
+#markDialog header, #markDialog footer { justify-content:space-between; }
+#markDialog h2 { margin:0; font-size:17px; }
+#markDialog blockquote {
+  border-left: 3px solid #c89952; background: #f6f2e7;
+  margin: 14px 0; padding: 9px 12px; max-height: 112px; overflow:auto;
+  overflow-wrap:anywhere;
+}
+#markDialog textarea {
+  width:100%; resize:vertical; padding:10px; margin:14px 0; border:1px solid #bfcac2;
+  border-radius:8px; font:inherit; color:inherit;
+}
+#markDialog input { accent-color:#14584f; }
+#markDialog button { padding:7px 12px; border:0; border-radius:8px; background:transparent; cursor:pointer; color:inherit; }
+#markDialog button:hover { background:#e2ebe3; }
+#markDialog [data-close] { font-size:20px; padding:0 8px; }
+#markDialog [type=submit] { margin-left:auto; background:#173a34; color:white; padding:7px 22px; }
+#markDialog [data-delete], #markDialog output { color:#a6442c; }
+#markDialog section { margin-top:14px; max-height:52vh; overflow:auto; }
+#markDialog section button {
+  display:block; width:100%; margin-bottom:8px; text-align:left; background:#f5f1e8;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  border-left:4px solid #e9c344;
+}
+#markDialog section .underline { border-color:#00857f; }
+.sl-marks .has-note::before {
+  content: "";
+  position: absolute;
+  right: 100%;
+  top: 0;
+  width: .32em;
+  height: .32em;
+  background: #c45727;
+  border-radius: 50%;
+}

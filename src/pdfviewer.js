@@ -26,6 +26,7 @@
 
   const initialFile = new URLSearchParams(location.search).get('file') || '';
   let pdfViewer = null;
+  let eventBus;
   let linkService = null;
   let loadingTask = null;
   let currentUrl = '';
@@ -145,7 +146,7 @@
     if (pdfViewer) return;
     const container = document.getElementById('viewerContainer');
     const viewer = document.getElementById('viewer');
-    const eventBus = new pdfjsViewer.EventBus();
+    eventBus = new pdfjsViewer.EventBus();
     linkService = new pdfjsViewer.PDFLinkService({ eventBus });
     pdfViewer = new pdfjsViewer.PDFViewer({
       container,
@@ -156,6 +157,7 @@
     });
     linkService.setViewer(pdfViewer);
     window.addEventListener('wheel', (event) => {
+      if (document.getElementById('markDialog').open) return;
       if (!(event.ctrlKey || event.metaKey) || !event.deltaY || !pdfViewer.pagesCount) return;
       event.preventDefault();
       const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 100
@@ -213,6 +215,7 @@
       pageCount.textContent = String(pdf.numPages);
       pdfViewer.setDocument(pdf);
       linkService.setDocument(pdf, null);
+      globalThis.__slAnnotations?.bind(pdf, pdfViewer, eventBus);
       const metadata = await pdf.getMetadata().catch(() => null);
       const title = metadata?.info?.Title;
       if (title && String(title).trim()) document.title = `${String(title).trim()} · ScholarLens`;

@@ -1,3 +1,4 @@
+import { createAnnotations } from './lib/annotations.js';
 import { extractPdfText } from './lib/pdf-inline.js';
 import {
   extractFromPlainText,
@@ -339,7 +340,7 @@ class ScholarLensApp {
     };
 
     this.onDocumentKeyDown = (event) => {
-      if (event.key !== 'Escape') return;
+      if (event.key !== 'Escape' || (this.annotations && document.getElementById('markDialog').open)) return;
       if (this.session) this.closePanel();
       this.hideBubble();
     };
@@ -397,6 +398,17 @@ class ScholarLensApp {
     click('font-down', () => this.changeFontSize(-2));
     click('font-up', () => this.changeFontSize(2));
 
+    if (this.annotations) {
+      const rule = this.bubble.querySelector('.sl-bubble-rule');
+      for (const [action, zh, en] of [['highlight','高亮','Highlight'],['underline','下划线','Underline'],['note','批注','Note']]) {
+        const button = document.createElement('button');
+        button.className = 'sl-bubble-btn';
+        button.dataset.markAction = action;
+        button.textContent = this.t(zh,en);
+        button.onclick = () => this.annotations.add(action);
+        rule.before(button);
+      }
+    }
     this.bubble.addEventListener('mousedown', (event) => event.preventDefault());
     this.header.addEventListener('pointerdown', (event) => this.startDrag(event));
     this.header.addEventListener('dblclick', (event) => {
@@ -434,6 +446,7 @@ class ScholarLensApp {
   eventInsideUi(event) {
     if (!this.host) return false;
     const path = event.composedPath?.() || [];
+    if (this.annotations && path.includes(document.getElementById('markDialog'))) return true;
     return path.includes(this.host) || path.includes(this.panel) || path.includes(this.bubble);
   }
 
@@ -513,6 +526,10 @@ class ScholarLensApp {
 
   showBubble(context) {
     if (!this.bubble || !this.settings.showBubble) return;
+    if (this.annotations) {
+      const inPdf = context.range && document.getElementById('viewer').contains(context.range.commonAncestorContainer);
+      for (const button of this.bubble.querySelectorAll('[data-mark-action]')) button.hidden = !inPdf;
+    }
     this.pendingContext = context;
     this.bubble.hidden = false;
     this.bubble.style.visibility = 'hidden';
@@ -1239,6 +1256,11 @@ class ScholarLensApp {
 }
 
 const app = new ScholarLensApp();
+if (location.href.split(/[?#]/, 1)[0] === chrome.runtime.getURL('pdfviewer.html') &&
+    document.getElementById('markDialog')) {
+  app.annotations = createAnnotations(app);
+  globalThis.__slAnnotations = app.annotations;
+}
 app.init().catch((error) => {
   console.warn('[ScholarLens] initialization failed:', error);
 });

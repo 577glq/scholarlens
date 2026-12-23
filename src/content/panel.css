@@ -1038,3 +1038,10 @@ button {
     width: calc(100% - 24px);
   }
 }
+
+.sl-bubble:has([data-mark-action]) {
+  max-width: calc(100vw - 20px);
+  flex-wrap: wrap;
+}
+.sl-bubble [data-mark-action="highlight"] { color: #ffe88a; }
+.sl-bubble [data-mark-action="underline"] { text-decoration: underline 2px #74d6ce; text-underline-offset: 4px; }
