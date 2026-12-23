@@ -4,6 +4,7 @@ import {
   normalizeApiBase,
   originPattern,
   PANEL_FONT_SIZE_KEY,
+  PANEL_LAYOUT_KEY,
   publicSettings,
 } from './lib/config.js';
 import { buildMessages } from './lib/prompt.js';
@@ -345,11 +346,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message.type === 'get-public-settings') {
-    Promise.all([loadSettings(), chrome.storage.local.get(PANEL_FONT_SIZE_KEY), getTabZoom(sender?.tab?.id)])
+    Promise.all([loadSettings(), chrome.storage.local.get([PANEL_FONT_SIZE_KEY, PANEL_LAYOUT_KEY]), getTabZoom(sender?.tab?.id)])
       .then(([settings, preferences, tabZoom]) => sendResponse({
         ok: true,
         settings: publicSettings(settings),
         panelFontSize: preferences[PANEL_FONT_SIZE_KEY],
+        panelLayout: preferences[PANEL_LAYOUT_KEY],
         tabZoom,
       }))
       .catch((error) => sendResponse({ ok: false, message: error.message }));

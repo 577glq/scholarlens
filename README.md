@@ -36,6 +36,8 @@ The browser interface supports **English and Chinese** from Settings → Interfa
 - KaTeX rendering in the result, plus a formula reference list with copyable LaTeX.
 - Missing-formula detection: if the model drops a placeholder, ScholarLens warns you and keeps the source formula available.
 - Formula-only selections automatically switch to symbol-by-symbol explanation.
+- Drag or resize the translation panel to remember its position and size locally. Double-click the title bar to follow selections again.
+- Zoom the PDF under the pointer with `Ctrl` + wheel (`Cmd` on macOS). Scroll normally without a modifier.
 - **ScholarLens PDF Reader** for online and local PDFs, with text selection and `Alt+T`.
 - Streaming output, stop, retry, and Markdown copy with `$...$` / `$$...$$`.
 - OpenAI-compatible Chat Completions API. Defaults to DeepSeek; OpenAI and local Ollama work too.

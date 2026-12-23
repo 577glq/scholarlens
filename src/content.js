@@ -5,7 +5,7 @@ import {
   selectionRect,
 } from './lib/extract.js';
 import { renderMarkdown, renderSingleFormula } from './lib/markdown.js';
-import { PANEL_FONT_SIZE_KEY, SETTINGS_KEY } from './lib/config.js';
+import { PANEL_LAYOUT_KEY, PANEL_FONT_SIZE_KEY, SETTINGS_KEY } from './lib/config.js';
 import { localizeDom, makeI18n } from './lib/i18n.js';
 import panelCss from './content/panel.css';
 
@@ -136,6 +136,7 @@ class ScholarLensApp {
         this.settings = { ...DEFAULT_SETTINGS, ...response.settings };
         this.tabZoom = response.tabZoom ?? 1;
         fontSize = response.panelFontSize;
+        this.panelLayout = response.panelLayout;
       }
     } catch {
       // Defaults are good enough if the service worker is waking up.
@@ -288,7 +289,9 @@ class ScholarLensApp {
     });
 
     chrome.storage.onChanged.addListener((changes, area) => {
-      if (area !== 'local' || !changes[SETTINGS_KEY]) return;
+      if (area !== 'local') return;
+      if (changes[PANEL_LAYOUT_KEY]) this.panelLayout = changes[PANEL_LAYOUT_KEY].newValue;
+      if (!changes[SETTINGS_KEY]) return;
       const next = changes[SETTINGS_KEY].newValue || {};
       this.settings = {
         ...this.settings,
@@ -395,6 +398,12 @@ class ScholarLensApp {
 
     this.bubble.addEventListener('mousedown', (event) => event.preventDefault());
     this.header.addEventListener('pointerdown', (event) => this.startDrag(event));
+    this.header.addEventListener('dblclick', (event) => {
+      if (event.target.closest('button, a, summary')) return;
+      this.panelLayout = null;
+      chrome.storage.local.remove(PANEL_LAYOUT_KEY).catch(() => {});
+      this.positionPanel(this.session?.context.bounds || this.session?.context.rect);
+    });
     this.shadow.querySelectorAll('[data-resize]').forEach((handle) => {
       handle.addEventListener('pointerdown', (event) => this.startResize(event));
     });
@@ -413,6 +422,7 @@ class ScholarLensApp {
         clamp(height + dy, Math.min(height, MIN_PANEL_HEIGHT), clientHeight - 2 * PANEL_MARGIN),
       );
       this.clampPanelToViewport();
+      this.savePanelLayout();
     });
 
     this.shadow.querySelectorAll('[data-tab]').forEach((button) => {
@@ -1050,6 +1060,16 @@ class ScholarLensApp {
     }
   }
 
+  async savePanelLayout() {
+    const { left, top, width, height } = this.toLayerRect(this.panel.getBoundingClientRect());
+    this.panelLayout = { left, top, width, height };
+    try {
+      await chrome.storage.local.set({ [PANEL_LAYOUT_KEY]: this.panelLayout });
+    } catch {
+      // Keep the layout in this tab if storage is unavailable.
+    }
+  }
+
   positionPanel(selection) {
     if (this.panel.hidden) return;
     const rect = selection && this.toLayerRect(selection);
@@ -1057,18 +1077,26 @@ class ScholarLensApp {
     const { clientWidth: vw, clientHeight: vh } = this.layer;
     const margin = PANEL_MARGIN;
     style.removeProperty('--sl-panel-move-limit');
+    const layout = this.panelLayout;
+    if (layout && [layout.left, layout.top, layout.width, layout.height].every(Number.isFinite)
+        && layout.width > 0 && layout.height > 0) {
+      // CSS caps the rendered dimensions without overwriting the preferred size.
+      this.setPanelSize(layout.width, layout.height);
+      this.movePanel(layout.left, layout.top, this.panel.offsetWidth, this.panel.offsetHeight);
+      style.visibility = '';
+      return;
+    }
+    style.width = '';
+    style.height = '';
     const belowTop = Math.max(margin, (rect?.bottom ?? 0) + 9);
     const aboveBottom = Math.max(margin, vh - (rect?.top ?? 0) + 9);
     const spaceBelow = vh - belowTop - margin;
     const spaceAbove = vh - aboveBottom - margin;
-    const sized = Boolean(style.height);
-    const minSpace = sized ? this.panel.offsetHeight : 240;
+    const minSpace = 240;
     const useBelow = spaceBelow >= minSpace && spaceBelow >= spaceAbove;
     const useAbove = !useBelow && spaceAbove >= minSpace;
-    if (!sized) {
-      const available = useAbove ? spaceAbove : useBelow ? spaceBelow : vh - 2 * margin;
-      style.setProperty('--sl-panel-auto-height', `${Math.min(available, vh * 0.78, 740)}px`);
-    }
+    const available = useAbove ? spaceAbove : useBelow ? spaceBelow : vh - 2 * margin;
+    style.setProperty('--sl-panel-auto-height', `${Math.min(available, vh * 0.78, 740)}px`);
     const width = this.panel.offsetWidth;
     const left = clamp((rect?.left ?? margin + 18) - 18, margin, vw - width - margin);
     style.left = `${left}px`;
@@ -1145,10 +1173,15 @@ class ScholarLensApp {
     const scale = this.uiScale;
     const controller = new AbortController();
     const options = { signal: controller.signal };
+    const before = this.panel.getBoundingClientRect();
     handle.setPointerCapture(pointerId);
     handle.classList.add(className);
     this.stopPanelGesture = () => {
       controller.abort();
+      const after = this.panel.getBoundingClientRect();
+      if (['left', 'top', 'width', 'height'].some((key) => before[key] !== after[key])) {
+        this.savePanelLayout();
+      }
       handle.classList.remove(className);
       this.stopPanelGesture = null;
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId);

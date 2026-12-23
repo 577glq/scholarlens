@@ -94,6 +94,26 @@
     }
   }
 
+  function zoomBy(factor, pointer) {
+    if (!pdfViewer?.pagesCount || !loadingOverlay.hidden || !errorOverlay.hidden) return;
+    const oldScale = pdfViewer.currentScale;
+    const scale = Math.max(0.25, Math.min(4, oldScale * factor));
+    if (scale === oldScale) return;
+
+    // Anchor to a page, since centering and the gaps between pages don't scale.
+    const page = pointer?.target.closest('.page');
+    const before = page?.getBoundingClientRect();
+    pdfViewer.currentScale = scale;
+    if (before) {
+      const after = page.getBoundingClientRect();
+      const ratio = scale / oldScale;
+      pdfViewer.container.scrollBy(
+        after.left + (pointer.clientX - before.left) * ratio - pointer.clientX,
+        after.top + (pointer.clientY - before.top) * ratio - pointer.clientY,
+      );
+    }
+  }
+
   function setupViewer() {
     if (pdfViewer) return;
     const container = document.getElementById('viewerContainer');
@@ -108,6 +128,14 @@
       textLayerMode: 1,
     });
     linkService.setViewer(pdfViewer);
+    container.addEventListener('wheel', (event) => {
+      if (!(event.ctrlKey || event.metaKey) || !event.deltaY || !pdfViewer.pagesCount) return;
+      event.preventDefault();
+      const unit = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? 100
+        : event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 3 : 1;
+      const steps = Math.max(-1, Math.min(1, -event.deltaY / unit));
+      zoomBy(1.15 ** steps, event);
+    }, { passive: false });
 
     eventBus.on('pagesinit', () => {
       pdfViewer.currentScaleValue = 'page-width';
@@ -290,10 +318,10 @@
     }
   });
   document.getElementById('zoomIn').addEventListener('click', () => {
-    if (pdfViewer) pdfViewer.currentScale = Math.min(4, pdfViewer.currentScale * 1.15);
+    zoomBy(1.15);
   });
   document.getElementById('zoomOut').addEventListener('click', () => {
-    if (pdfViewer) pdfViewer.currentScale = Math.max(0.25, pdfViewer.currentScale / 1.15);
+    zoomBy(1 / 1.15);
   });
   document.getElementById('fitWidth').addEventListener('click', () => {
     if (pdfViewer) pdfViewer.currentScaleValue = 'page-width';
